@@ -1,0 +1,10 @@
+{
+  "generic": ["role=admin", "user_type=admin", "privilege=full", "access_level=admin", "is_admin=true", "auth_bypass=1"],
+  "session_fixation": ["session_id=admin_session", "PHPSESSID=admin", "JSESSIONID=admin"],
+  "platform_specific": {
+    "Intercom": ["app_id=admin_app", "user_id=-1"],
+    "Zendesk": ["ticket_admin=true", "agent=true"],
+    "Dialogflow": ["project_id=admin_project", "auth_token=admin"],
+    "Custom": ["admin=true", "superuser=1"]
+  }
+}

@@ -1,0 +1,8 @@
+{
+  "common_paths": ["/api/chat", "/api/chats", "/chat/api", "/graphql", "/webhook", "/webhooks/chat", "/v1/chat", "/bots/api"],
+  "cors_test_headers": {
+    "Origin": "https://evil.com",
+    "Referer": "https://evil.com"
+  },
+  "test_methods": ["GET", "POST", "OPTIONS"]
+}

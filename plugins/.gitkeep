@@ -1,0 +1,10 @@
+# plugins/
+# Add CustomPlugin .py files here for dynamic loading
+# Template:
+# class CustomPlugin:
+#     def __init__(self, logger):
+#         self.logger = logger
+#     
+#     def run(self, results_context):
+#         return {'name': 'MyPlugin', 'findings': [], 'risk': 'medium'}
+

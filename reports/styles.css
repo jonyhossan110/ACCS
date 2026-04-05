@@ -1,0 +1,148 @@
+
+body { font-family: "Segoe UI", system-ui, -apple-system, BlinkMacSystemFont, sans-serif; margin: 0; padding: 0; background: #eef2f6; color: #1a2332; }
+
+.report-hero {
+    position: relative;
+    text-align: center;
+    padding: 2.75rem 1.5rem 2.25rem;
+    background: linear-gradient(160deg, #071422 0%, #0d2137 42%, #122a45 100%);
+    color: #f0f6fc;
+    box-shadow: 0 8px 32px rgba(7, 20, 34, 0.35);
+    border-bottom: 1px solid rgba(56, 189, 248, 0.22);
+    overflow: hidden;
+}
+.report-hero::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background-image:
+        linear-gradient(rgba(56, 189, 248, 0.06) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(56, 189, 248, 0.06) 1px, transparent 1px);
+    background-size: 24px 24px;
+    pointer-events: none;
+    mask-image: linear-gradient(to bottom, black 0%, transparent 85%);
+}
+.report-hero > * { position: relative; z-index: 1; }
+
+.report-hero-eyebrow {
+    margin: 0 0 0.65rem;
+    font-size: 0.68rem;
+    font-weight: 600;
+    letter-spacing: 0.28em;
+    text-transform: uppercase;
+    color: #7dd3fc;
+    opacity: 0.95;
+}
+
+.report-hero-title {
+    margin: 0;
+    font-size: clamp(1.35rem, 3.2vw, 2.05rem);
+    font-weight: 650;
+    letter-spacing: 0.02em;
+    line-height: 1.2;
+    color: #ffffff;
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
+}
+
+.report-hero-logo-wrap {
+    margin: 1.25rem auto 0;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+}
+
+.report-hero-logo {
+    display: block;
+    width: 128px;
+    height: auto;
+    max-width: min(40vw, 160px);
+    border-radius: 14px;
+    box-shadow: 0 12px 40px rgba(0, 0, 0, 0.35), 0 0 0 1px rgba(125, 211, 252, 0.25);
+    object-fit: contain;
+    background: rgba(15, 30, 50, 0.5);
+}
+
+.report-hero-tagline {
+    margin: 1.1rem auto 0;
+    max-width: 36rem;
+    font-size: 0.8125rem;
+    font-weight: 500;
+    letter-spacing: 0.04em;
+    color: rgba(224, 242, 254, 0.75);
+    line-height: 1.5;
+}
+
+.report-hero-credits {
+    margin-top: 1.35rem;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    align-items: center;
+    gap: 0.35rem 0.75rem;
+    font-size: 0.875rem;
+    color: rgba(226, 232, 240, 0.92);
+    line-height: 1.5;
+}
+
+.report-hero-sep {
+    display: inline-block;
+    width: 4px;
+    height: 4px;
+    border-radius: 50%;
+    background: rgba(125, 211, 252, 0.55);
+    vertical-align: middle;
+}
+
+.report-hero-github a {
+    color: #67e8f9;
+    text-decoration: none;
+    font-weight: 500;
+    border-bottom: 1px solid rgba(103, 232, 249, 0.35);
+}
+.report-hero-github a:hover {
+    color: #a5f3fc;
+    border-bottom-color: rgba(165, 243, 252, 0.6);
+}
+
+.scan-summary-banner {
+    text-align: center;
+    padding: 1rem 1.25rem;
+    background: #ffffff;
+    border-bottom: 1px solid #d8dee6;
+    box-shadow: 0 2px 8px rgba(15, 23, 42, 0.06);
+}
+
+.scan-summary-title {
+    margin: 0 0 0.35rem;
+    font-size: 1rem;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    color: #0f172a;
+}
+
+.scan-summary-meta {
+    margin: 0;
+    font-size: 0.9rem;
+    color: #334155;
+}
+
+.report-content {
+    padding: 20px;
+    max-width: 1200px;
+    margin: 0 auto;
+    box-sizing: border-box;
+}
+
+.phase4-section { background: white; margin: 20px 0; padding: 25px; border-radius: 10px; box-shadow: 0 2px 10px rgba(0,0,0,0.1); }
+.patch-card { border: 1px solid #ddd; padding: 15px; margin: 10px 0; border-radius: 5px; background: #f9f9f9; }
+.diff { background: #f0f0f0; padding: 10px; font-family: monospace; white-space: pre-wrap; max-height: 200px; overflow-y: auto; }
+.fixed { color: green; font-weight: bold; }
+.vuln { color: red; font-weight: bold; }
+table { width: 100%; border-collapse: collapse; margin: 10px 0; }
+th, td { border: 1px solid #ddd; padding: 8px; text-align: left; }
+th { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; }
+.risk-high { background: #ff4444 !important; color: white; }
+.risk-medium { background: #ffaa00 !important; color: white; }
+.risk-low { background: #4caf50 !important; color: white; }
+.risk-critical { background: #d32f2f !important; color: white; }
+.risk-info { background: #2196f3 !important; color: white; }

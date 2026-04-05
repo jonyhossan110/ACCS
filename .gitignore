@@ -1,0 +1,15 @@
+# Virtual Environments
+acss_clean_env/
+acss_env/
+venv/
+env/
+.venv/
+
+# Python Cache
+__pycache__/
+*.pyc
+
+# Data & Reports
+reports/*.html
+scan_results.json
+logs/

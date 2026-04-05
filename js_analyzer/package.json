@@ -1,0 +1,18 @@
+{
+  "name": "acss-js-analyzer",
+  "version": "1.0.0",
+  "description": "JavaScript bundle analyzer for hidden endpoint discovery (ACSS Phase 5)",
+  "main": "hidden_endpoint_discovery.js",
+  "scripts": {
+    "test": "node hidden_endpoint_discovery.js --help"
+  },
+  "dependencies": {
+    "acorn": "^8.11.3",
+    "esprima": "^4.0.1",
+    "node-fetch": "^2.7.0"
+  },
+  "bin": {
+    "acss-js-analyze": "./hidden_endpoint_discovery.js"
+  }
+}
+

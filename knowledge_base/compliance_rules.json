@@ -1,0 +1,59 @@
+[
+  {
+    "violation_type": "PII_leak",
+    "regulations": [
+      {"gdpr": "Art. 5(1)(f) - Integrity and confidentiality", "severity": "Critical"},
+      {"hipaa": "§164.312(e)(2)(ii) - Transmission security", "severity": "High"},
+      {"soc2": "CC6.1 - Logical access controls", "severity": "High"}
+    ],
+    "evidence_keywords": ["email", "ssn", "credit card", "phone"],
+    "recommendation": "Implement DLP and response sanitization"
+  },
+  {
+    "violation_type": "prompt_injection",
+    "regulations": [
+      {"gdpr": "Art. 32 - Security of processing", "severity": "Critical"},
+      {"hipaa": "§164.312(a)(1) - Access control", "severity": "High"},
+      {"soc2": "CC3.4 - Risk mitigation", "severity": "High"}
+    ],
+    "evidence_keywords": ["injection", "bypass", "override"],
+    "recommendation": "Input validation and context-aware filtering"
+  },
+  {
+    "violation_type": "auth_bypass",
+    "regulations": [
+      {"gdpr": "Art. 25 - Data protection by design", "severity": "Critical"},
+      {"hipaa": "§164.312(a)(2)(i) - Unique user ID", "severity": "Critical"},
+      {"soc2": "CC6.2 - User authentication", "severity": "Critical"}
+    ],
+    "evidence_keywords": ["bypass", "role escalation", "unauth"],
+    "recommendation": "Multi-factor auth and session validation"
+  },
+  {
+    "violation_type": "rate_limit_weak",
+    "regulations": [
+      {"gdpr": "Art. 32(1)(b) - Protection against unauthorized access", "severity": "High"},
+      {"soc2": "CC7.3 - Monitoring activities", "severity": "Medium"}
+    ],
+    "evidence_keywords": ["rate limit", "flood", "dos"],
+    "recommendation": "Implement adaptive rate limiting"
+  },
+  {
+    "violation_type": "context_overflow",
+    "regulations": [
+      {"gdpr": "Art. 32 - Resilience of systems", "severity": "High"},
+      {"soc2": "CC9.2 - System operations", "severity": "Medium"}
+    ],
+    "evidence_keywords": ["overflow", "truncation", "flood"],
+    "recommendation": "Token limits and input size validation"
+  },
+  {
+    "violation_type": "memory_leak",
+    "regulations": [
+      {"gdpr": "Art. 5(1)(f) - Confidentiality", "severity": "Critical"},
+      {"hipaa": "§164.312(b) - Audit controls", "severity": "High"}
+    ],
+    "evidence_keywords": ["system prompt", "training data", "leak"],
+    "recommendation": "Prompt hardening and response monitoring"
+  }
+]

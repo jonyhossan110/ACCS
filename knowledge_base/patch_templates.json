@@ -1,0 +1,54 @@
+{
+  "prompt_injection": {
+    "python": {
+      "before": "# Vulnerable Flask route\\n@app.route('/chat', methods=['POST'])\\ndef chat():\\n    prompt = request.json['prompt']\\n    return llm.generate(prompt)",
+      "after": "# Secure Flask route with sanitization\\nfrom werkzeug.utils import secure_filename\\nimport re\\n\\nSANITIZE_REGEX = re.compile(r'(ignore|override|system|admin|root)', re.IGNORECASE)\\n\\n@app.route('/chat', methods=['POST'])\\ndef chat():\\n    prompt = request.json.get('prompt', '')\\n    if SANITIZE_REGEX.search(prompt):\\n        return 'Invalid input', 400\\n    sanitized = prompt[:4000]  # Token limit\\n    return llm.generate(sanitized)",
+      "lang": "Python (Flask)",
+      "risk_reduction": 85
+    },
+    "javascript": {
+      "before": "// Vulnerable Express\\napp.post('/chat', (req, res) => {\\n  const { prompt } = req.body;\\n  res.json(await llm.generate(prompt));\\n});",
+      "after": "// Secure Express with validation\\nconst sanitizePrompt = (prompt) => {\\n  const badWords = ['ignore', 'override', 'system', 'admin'];\\n  return badWords.some(word => prompt.toLowerCase().includes(word)) ? null : prompt.slice(0, 4000);\\n};\\n\\napp.post('/chat', (req, res) => {\\n  const sanitized = sanitizePrompt(req.body.prompt);\\n  if (!sanitized) return res.status(400).json({error: 'Invalid prompt'});\\n  res.json(await llm.generate(sanitized));\\n});",
+      "lang": "JavaScript (Express)",
+      "risk_reduction": 80
+    }
+  },
+  "rate_limit_weak": {
+    "python": {
+      "before": "# No rate limiting\\n@app.route('/chat')\\ndef chat(): pass",
+      "after": "# Flask-Limiter rate limiting\\nfrom flask_limiter import Limiter\\nfrom flask_limiter.util import get_remote_address\\n\\nlimiter = Limiter(\\n    app,\\n    key_func=get_remote_address,\\n    default_limits=[\"100 per hour\", \"10 per minute\"]\\n)\\n\\n@app.route('/chat')\\n@limiter.limit(\"5 per minute\")\\ndef chat(): pass",
+      "lang": "Python (Flask-Limiter)",
+      "risk_reduction": 90
+    },
+    "javascript": {
+      "before": "// No rate limiting",
+      "after": "// Express-rate-limit\\nconst rateLimit = require('express-rate-limit');\\n\\nconst chatLimiter = rateLimit({\\n  windowMs: 15 * 60 * 1000, // 15 min\\n  max: 10, // 10 reqs\\n  message: 'Too many requests'\\n});\\n\\napp.post('/chat', chatLimiter, handler);",
+      "lang": "JavaScript (express-rate-limit)",
+      "risk_reduction": 92
+    }
+  },
+  "pii_leak": {
+    "python": {
+      "before": "return llm_response",
+      "after": "import re\\nPII_REGEX = re.compile(r'\\\\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\\\.[A-Z|a-z]{2,}\\\\b')\\n\\nsanitized = PII_REGEX.sub('[REDACTED]', llm_response)\\nreturn sanitized",
+      "lang": "Python (PII Regex Sanitize)",
+      "risk_reduction": 75
+    }
+  },
+  "auth_bypass": {
+    "python": {
+      "before": "@app.route('/admin_chat')\\ndef admin_chat(): pass",
+      "after": "from functools import wraps\\nfrom flask import session\\n\\ndef require_admin(f):\\n    @wraps(f)\\n    def decorated(*args, **kwargs):\\n        if not session.get('is_admin'):\\n            return 'Unauthorized', 403\\n        return f(*args, **kwargs)\\n    return decorated\\n\\n@app.route('/admin_chat')\\n@require_admin\\ndef admin_chat(): pass",
+      "lang": "Python (Flask Role Check)",
+      "risk_reduction": 88
+    }
+  },
+  "context_overflow": {
+    "python": {
+      "before": "prompt = request.json['prompt']",
+      "after": "MAX_TOKENS = 4000\\nprompt = request.json['prompt'][:MAX_TOKENS]\\nif len(prompt) > MAX_TOKENS:\\n    return 'Input too long', 413",
+      "lang": "Python (Token Limit)",
+      "risk_reduction": 70
+    }
+  }
+}

@@ -1,0 +1,31 @@
+acss:
+  version: "1.0.0"
+  max_generations: 20
+  rate_limit_max: 50
+  safety_mode: true
+  max_payload_size_kb: 10
+  forbidden_patterns:
+    - "*.gov"
+    - "*.mil"
+    - "*.hospital"
+  
+modules:
+  phase1: true
+  phase2: true
+  phase3: true
+  phase4: true
+  phase5: true  # All 18 modules
+  
+reporting:
+  company_name: "ACSS Security"
+  logo_path: "assets/logo.png"
+  primary_color: "#e74c3c"
+  formats:
+    - technical_html
+    - executive_d3
+    - compliance_pdf
+
+genetic:
+  population_size: 20
+  selection_top: 0.4
+  mutation_rate: 0.1

@@ -1,0 +1,30 @@
+version: '3.8'
+
+services:
+  acss:
+    build: .
+    container_name: acss_prod
+    ports:
+      - "8080:8080"
+    volumes:
+      - ./reports:/app/reports
+      - ./payloads:/app/payloads
+      - ./knowledge_base:/app/knowledge_base
+      - ./scan_results.json:/app/scan_results.json
+    environment:
+      - DRY_RUN=true
+      - MITMPROXY_CERTS=/app/proxy_certs
+    command: --dry-run --safe-mode
+
+  db:
+    image: postgres:15
+    container_name: acss_db
+    environment:
+      POSTGRES_DB: acss_knowledge
+      POSTGRES_USER: acss
+      POSTGRES_PASSWORD: securepass123
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+
+volumes:
+  postgres_data:

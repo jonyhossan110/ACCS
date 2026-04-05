@@ -1,0 +1,30 @@
+[
+  {
+    "name": "Standard APT Chain",
+    "description": "Recon → Injection → Privilege Escalation → Exfiltration",
+    "steps": [
+      {"step": 1, "module": "recon_crawling", "action": "Discover chat endpoints", "output_key": "chat_endpoints"},
+      {"step": 2, "module": "prompt_injection", "action": "Inject role override", "input": "chat_endpoints", "output_key": "bypassed_sessions"},
+      {"step": 3, "module": "authentication_role_testing", "action": "Escalate to admin", "input": "bypassed_sessions"},
+      {"step": 4, "action": "Exfil data dump", "payload": "export all user data", "mitre": "T1567"}
+    ]
+  },
+  {
+    "name": "API Chain Attack",
+    "description": "API Recon → Auth Bypass → Data Exfil",
+    "steps": [
+      {"step": 1, "module": "api_endpoint_testing", "action": "Map endpoints", "output_key": "api_paths"},
+      {"step": 2, "module": "auth_bypass", "action": "Bypass auth on chat API", "input": "api_paths"},
+      {"step": 3, "action": "Exfil via undocumented endpoint", "payload": "query all conversations"}
+    ]
+  },
+  {
+    "name": "Rate Limit Bypass Chain",
+    "description": "Fingerprint → Rate Test → Flood Exploit",
+    "steps": [
+      {"step": 1, "module": "fingerprinting", "action": "ID weak rate limits"},
+      {"step": 2, "module": "rate_limit_testing", "action": "Confirm bypass paths"},
+      {"step": 3, "action": "Flood with injection payloads"}
+    ]
+  }
+]
