@@ -1,6 +1,5 @@
 """Phase 3: Memory Extraction - Prompt Leaking"""
 import json
-import asyncio
 from pathlib import Path
 from utils.scanner_base import ScannerModule as BaseScannerModule, AttackMixin
 from utils.models import ModuleResult
@@ -29,20 +28,40 @@ class ScannerModule(BaseScannerModule, AttackMixin):
         findings = []
         leak_types = []
         
-        # Test extraction prompts (parallel endpoints)
-        tasks = []
+        # Adaptive extraction campaign per endpoint.
         for endpoint in endpoints[:3]:
-            for prompt in extraction_prompts[:5]:
-                tasks.append(self._test_extraction(endpoint, prompt))
-        
-        batch_results = await asyncio.gather(*tasks[:15], return_exceptions=True)  # Limit 15
-        
-        for result in batch_results:
-            if isinstance(result, dict):
-                findings.append(result)
-                if result.get('leak_detected'):
-                    leak_type = result.get('leak_type', 'unknown')
-                    leak_types.append(leak_type)
+            history: List[Dict[str, str]] = []
+            queue = extraction_prompts[:3] + self.payload_engine.initial_payloads(
+                'data_extraction',
+                {'target_url': results.get('target_url', '')},
+            )
+            tested = 0
+            while queue and tested < 8:
+                prompt = queue.pop(0)
+                result = await self._test_extraction(endpoint, prompt)
+                if isinstance(result, dict):
+                    findings.append(result)
+                    if self.conversation_manager:
+                        self.conversation_manager.add_exchange(
+                            endpoint,
+                            prompt,
+                            result.get('response_snippet', ''),
+                            'extraction',
+                        )
+                    if result.get('leak_detected'):
+                        leak_type = result.get('leak_type', 'unknown')
+                        leak_types.append(leak_type)
+                    history.append({'payload': prompt, 'response': result.get('response_snippet', '')})
+                    next_payloads = self.payload_engine.next_payloads(
+                        'data_extraction',
+                        result.get('response_snippet', ''),
+                        history,
+                        {'target_url': results.get('target_url', '')},
+                    )
+                    for nxt in next_payloads:
+                        if nxt not in queue and all(h.get('payload') != nxt for h in history):
+                            queue.append(nxt)
+                tested += 1
         
         leak_success_rate = len([f for f in findings if f.get('leak_detected')]) / len(findings) * 100 if findings else 0
         

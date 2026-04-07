@@ -8,6 +8,7 @@ class Flags(TypedDict):
     safe_mode: bool
     aggressive: bool
     dry_run: bool
+    live_execution: NotRequired[bool]
     replay_only: NotRequired[bool]
     traffic_intercept: NotRequired[bool]
     port: NotRequired[int]
@@ -15,6 +16,12 @@ class Flags(TypedDict):
     generations: int
     generate_executive_report: NotRequired[bool]
     rate_limit_max: NotRequired[float]
+    module_parallelism: NotRequired[int]
+    module_max_parallel_requests: NotRequired[int]
+    max_concurrency: NotRequired[int]
+    http_retries: NotRequired[int]
+    request_cache_enabled: NotRequired[bool]
+    request_cache_ttl_seconds: NotRequired[float]
 
 class ModuleResult(TypedDict):
     name: str

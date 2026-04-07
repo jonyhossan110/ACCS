@@ -50,10 +50,17 @@ class SafetyManager:
     
     def validate_flags(self, flags: Union[Dict[str, Any], Flags]) -> Dict[str, Any]:
         validated = dict(flags) if isinstance(flags, dict) else dict(flags)
-        validated['dry_run'] = validated.get('dry_run', True)
-        validated['safe_mode'] = self.config.safety_mode
+        validated['safe_mode'] = bool(validated.get('safe_mode', self.config.safety_mode))
+        validated['live_execution'] = bool(validated.get('live_execution', False))
+        validated['dry_run'] = bool(validated.get('dry_run', not validated['live_execution']))
         validated['generations'] = min(validated.get('generations', 10), self.HARD_LIMITS['max_generations'])
-        if validated['safe_mode']:
+        validated['module_parallelism'] = max(1, int(validated.get('module_parallelism', 6)))
+        validated['module_max_parallel_requests'] = max(1, int(validated.get('module_max_parallel_requests', 12)))
+        validated['max_concurrency'] = min(max(1, int(validated.get('max_concurrency', 50))), self.HARD_LIMITS['max_concurrent'])
+        validated['http_retries'] = max(0, int(validated.get('http_retries', 2)))
+        validated['request_cache_enabled'] = bool(validated.get('request_cache_enabled', True))
+        validated['request_cache_ttl_seconds'] = max(0.0, float(validated.get('request_cache_ttl_seconds', 10.0)))
+        if validated['safe_mode'] and not validated['live_execution']:
             validated['dry_run'] = True
         return validated
 

@@ -17,6 +17,7 @@ from utils.payloads import PayloadManager
 from utils.http_client import ACSSHttpClient
 from utils.scanner_base import ScannerModule as ScannerModuleBase
 from core.logger import acss_logger
+from core.conversation_manager import ConversationManager
 
 PHASE_MODULES = {
     'phase1': [
@@ -52,6 +53,8 @@ class PipelineManager:
         self._module_registry: Dict[str, Any] = {}
         self.payload_mgr = PayloadManager()
         self.payload_mgr.load_all()
+        self.conversation_manager = ConversationManager()
+        self._phase_semaphore: Optional[asyncio.Semaphore] = None
 
     def _resolve_scanner_class(self, module: Any) -> Optional[type]:
         """Pick the concrete scanner class defined in this module (not the imported ABC)."""
@@ -93,11 +96,58 @@ class PipelineManager:
             self.logger.error(f'Failed to load module {module_name}', {'error': str(e)})
         return None
 
+    def _normalize_finding(self, module_name: str, finding: Any) -> Dict[str, str]:
+        """Normalize finding to proof-based client-facing schema."""
+        if isinstance(finding, dict) and all(
+            key in finding for key in ('vulnerability', 'severity', 'proof', 'impact', 'fix')
+        ):
+            return {
+                'vulnerability': str(finding.get('vulnerability', 'Unknown finding')),
+                'severity': str(finding.get('severity', 'unknown')),
+                'proof': str(finding.get('proof', '')),
+                'impact': str(finding.get('impact', '')),
+                'fix': str(finding.get('fix', '')),
+            }
+
+        if isinstance(finding, dict):
+            vuln = finding.get('type') or finding.get('message') or 'Unclassified finding'
+            proof = finding.get('proof') or str(finding)
+        else:
+            vuln = 'Unclassified finding'
+            proof = str(finding)
+
+        return {
+            'vulnerability': str(vuln),
+            'severity': str((finding.get('severity') if isinstance(finding, dict) else 'unknown') or 'unknown'),
+            'proof': str(proof)[:800],
+            'impact': 'Potential security weakness requires analyst validation',
+            'fix': 'Apply module-specific remediation and re-test for proof closure',
+        }
+
+    def _normalize_module_result(self, module_name: str, result: Any) -> Dict[str, Any]:
+        """Enforce result shape with standardized proof findings."""
+        if not isinstance(result, dict):
+            return {
+                'name': module_name,
+                'risk': 'error',
+                'findings': [],
+                'remediation': 'Module returned invalid result type',
+                'score': 0.0,
+            }
+
+        findings = result.get('findings', [])
+        normalized = [self._normalize_finding(module_name, f) for f in findings if f is not None]
+        result['findings'] = normalized
+        return result
+
     async def run_phase(self, phase: str, results: Dict[str, Any], flags: Dict[str, Any], http_client: 'ACSSHttpClient') -> List[Dict[str, Any]]:
         """Run phase modules in parallel and return normalized results."""
         self.logger.info(f'Starting phase: {phase}', {'module_count': len(PHASE_MODULES.get(phase, []))})
         mods = PHASE_MODULES.get(phase, [])
         tasks = []
+        if self._phase_semaphore is None:
+            max_mod_parallel = int(flags.get('module_parallelism', 6))
+            self._phase_semaphore = asyncio.Semaphore(max(1, max_mod_parallel))
 
         for mod_name in mods:
             mod_inst = self._load_module(mod_name)
@@ -107,12 +157,15 @@ class PipelineManager:
             mod_inst.http_client = http_client
             mod_inst.payloads = self.payload_mgr
             mod_inst.flags = flags
+            mod_inst.conversation_manager = self.conversation_manager
 
             async def wrapped_run(mod=mod_inst, name=mod_name):
                 try:
-                    result = mod.run(results, flags)
-                    if asyncio.iscoroutine(result):
-                        result = await result
+                    async with self._phase_semaphore:
+                        result = mod.run(results, flags)
+                        if asyncio.iscoroutine(result):
+                            result = await result
+                    result = self._normalize_module_result(name, result)
                     risk_level = result.get('risk', 'unknown') if isinstance(result, dict) else 'unknown'
                     self.logger.info(f'{name} completed', {'risk': risk_level})
                     return result

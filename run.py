@@ -116,8 +116,10 @@ async def async_main():
                         help='Phases to run (default: phase1)')
     parser.add_argument('--complete-suite', '-C', action='store_true', 
                         help='Run all 39 modules (phases 1-5)')
-    parser.add_argument('--dry-run', '-D', action='store_true', default=True, 
-                        help='Dry-run mode (default: enabled)')
+    parser.add_argument('--dry-run', '-D', action='store_true', default=True,
+                        help='Dry-run mode (default: enabled unless --live-execution)')
+    parser.add_argument('--live-execution', action='store_true',
+                        help='Force live HTTP execution and capture real exploit proof')
     parser.add_argument('--safe-mode', action='store_true', default=True,
                         help='Enforce safety limits (default: enabled)')
     parser.add_argument('--aggressive', action='store_true', 
@@ -126,6 +128,18 @@ async def async_main():
                         help='GA generations for Phase5 (max 20)')
     parser.add_argument('--executive-report', '-E', action='store_true', 
                         help='Generate executive dashboard')
+    parser.add_argument('--module-parallelism', type=int, default=6,
+                        help='Max modules running in parallel per phase')
+    parser.add_argument('--module-request-parallelism', type=int, default=12,
+                        help='Max per-module parallel outbound requests')
+    parser.add_argument('--max-concurrency', type=int, default=50,
+                        help='Global HTTP concurrency limit')
+    parser.add_argument('--http-retries', type=int, default=2,
+                        help='Retries for transient HTTP failures')
+    parser.add_argument('--request-cache-ttl', type=float, default=10.0,
+                        help='Seconds to cache idempotent requests')
+    parser.add_argument('--disable-request-cache', action='store_true',
+                        help='Disable idempotent request caching')
     parser.add_argument('--list-phases', action='store_true', 
                         help='List available phases')
     parser.add_argument('--version', action='store_true', help='Show version')
@@ -145,9 +159,12 @@ async def async_main():
     _show_startup_banner()
     time.sleep(2)
 
+    effective_dry_run = bool(args.dry_run and not args.live_execution)
+
     # Build flags with all required/optional fields
     flags: Flags = {
-        'dry_run': args.dry_run,
+        'dry_run': effective_dry_run,
+        'live_execution': args.live_execution,
         'safe_mode': args.safe_mode,
         'aggressive': args.aggressive,
         'replay_only': False,
@@ -156,7 +173,13 @@ async def async_main():
         'evolution_mode': args.generations > 1,
         'generations': args.generations,
         'generate_executive_report': args.executive_report,
-        'rate_limit_max': 20.0 if args.safe_mode else 50.0
+        'rate_limit_max': 20.0 if args.safe_mode else 50.0,
+        'module_parallelism': max(1, args.module_parallelism),
+        'module_max_parallel_requests': max(1, args.module_request_parallelism),
+        'max_concurrency': max(1, args.max_concurrency),
+        'http_retries': max(0, args.http_retries),
+        'request_cache_enabled': not args.disable_request_cache,
+        'request_cache_ttl_seconds': max(0.0, args.request_cache_ttl),
     }
     
     from core.safety_manager import safety

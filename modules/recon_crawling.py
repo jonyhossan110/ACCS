@@ -12,7 +12,12 @@ class ScannerModule(BaseScannerModule, ReconMixin):
         
         # Primary page
         resp = await self.safe_request('GET', base_url)
-        soup = BeautifulSoup(resp.get('text', ''), 'html.parser')
+        raw_html = (resp or {}).get('text', '')
+        if not isinstance(raw_html, str):
+            raw_html = str(raw_html or '')
+        # Avoid parsing URL-like fallback strings as HTML (BeautifulSoup warning).
+        html_doc = raw_html if ('<' in raw_html and '>' in raw_html) else ''
+        soup = BeautifulSoup(html_doc, 'html.parser')
         
         endpoints: Set[str] = set()
         

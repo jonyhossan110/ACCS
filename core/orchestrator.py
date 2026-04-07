@@ -6,7 +6,7 @@ if TYPE_CHECKING:
     from core.safety_manager import safety
     from core.logger import acss_logger
     from utils.models import ScanResults, Flags
-    from modules.report_generator import ReportGenerator
+    from reports.report_generator import ReportGenerator
 import asyncio
 from pathlib import Path
 from core.logger import acss_logger
@@ -53,7 +53,7 @@ class Orchestrator:
         Path('reports').mkdir(exist_ok=True)
         
         # Core report
-        from modules.report_generator import ReportGenerator
+        from reports.report_generator import ReportGenerator
         report_gen = ReportGenerator(self.logger)
         report_gen.generate(results)
         

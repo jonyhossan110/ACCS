@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ACSS Web Scanner</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}">
+</head>
+<body>
+    <main class="container">
+        <h1>ACSS Security Scanner</h1>
+        <p class="subtext">Simple client interface for running scans and reviewing results.</p>
+
+        <section class="card">
+            <label for="targetUrl">Target URL</label>
+            <div class="row">
+                <input id="targetUrl" type="url" placeholder="https://example.com/chat" />
+                <button id="startBtn">Start Scan</button>
+            </div>
+            <p id="formError" class="error hidden"></p>
+        </section>
+
+        <section id="progressCard" class="card hidden">
+            <h2>Scan Progress</h2>
+            <p id="statusText">Waiting...</p>
+            <div class="progress-wrap">
+                <div id="progressBar" class="progress-bar"></div>
+            </div>
+            <p id="progressMeta" class="muted"></p>
+        </section>
+
+        <section id="reportCard" class="card hidden">
+            <h2>Final Report</h2>
+            <div id="reportSummary" class="summary-grid"></div>
+            <div id="vulnList"></div>
+        </section>
+    </main>
+
+    <script>
+        const startBtn = document.getElementById("startBtn");
+        const targetUrlInput = document.getElementById("targetUrl");
+        const formError = document.getElementById("formError");
+        const progressCard = document.getElementById("progressCard");
+        const statusText = document.getElementById("statusText");
+        const progressBar = document.getElementById("progressBar");
+        const progressMeta = document.getElementById("progressMeta");
+        const reportCard = document.getElementById("reportCard");
+        const reportSummary = document.getElementById("reportSummary");
+        const vulnList = document.getElementById("vulnList");
+
+        let currentJobId = null;
+        let timer = null;
+
+        function showError(message) {
+            formError.textContent = message;
+            formError.classList.remove("hidden");
+        }
+
+        function clearError() {
+            formError.textContent = "";
+            formError.classList.add("hidden");
+        }
+
+        function setProgress(percent, status, meta) {
+            progressBar.style.width = percent + "%";
+            statusText.textContent = status || "Running...";
+            progressMeta.textContent = meta || "";
+        }
+
+        function renderReport(job) {
+            const report = job.report || {};
+            const summary = report.summary || {};
+            const vulns = report.vulnerabilities || [];
+
+            reportSummary.innerHTML = `
+                <div class="summary-item"><span>Total</span><strong>${summary.total_vulnerabilities || 0}</strong></div>
+                <div class="summary-item"><span>Critical</span><strong>${summary.critical || 0}</strong></div>
+                <div class="summary-item"><span>High</span><strong>${summary.high || 0}</strong></div>
+                <div class="summary-item"><span>Medium</span><strong>${summary.medium || 0}</strong></div>
+                <div class="summary-item"><span>Low</span><strong>${summary.low || 0}</strong></div>
+                <div class="summary-item"><span>Modules</span><strong>${summary.module_count || 0}</strong></div>
+            `;
+
+            if (!vulns.length) {
+                vulnList.innerHTML = '<p class="muted">No vulnerabilities were reported in this run.</p>';
+                return;
+            }
+
+            vulnList.innerHTML = vulns.map(v => `
+                <article class="vuln-card">
+                    <div class="vuln-head">
+                        <span class="badge ${v.severity || "info"}">${(v.severity || "info").toUpperCase()}</span>
+                        <h3>${v.vulnerability || "Unknown vulnerability"}</h3>
+                    </div>
+                    <p><strong>Module:</strong> ${v.module || "Unknown"}</p>
+                    <p><strong>Proof:</strong> ${v.proof || "-"}</p>
+                    <p><strong>Impact:</strong> ${v.impact || "-"}</p>
+                    <p><strong>Fix:</strong> ${v.fix || "-"}</p>
+                </article>
+            `).join("");
+        }
+
+        async function pollStatus() {
+            if (!currentJobId) return;
+            const res = await fetch(`/scan-status/${currentJobId}`);
+            const data = await res.json();
+            if (!data.ok) {
+                clearInterval(timer);
+                showError(data.error || "Unable to fetch job status.");
+                startBtn.disabled = false;
+                return;
+            }
+
+            const job = data.job;
+            setProgress(
+                job.progress || 0,
+                job.status_text || "Running...",
+                `Phase: ${job.phase} | ${job.modules_done}/${job.modules_total} modules`
+            );
+
+            if (job.status === "done") {
+                clearInterval(timer);
+                startBtn.disabled = false;
+                renderReport(job);
+                reportCard.classList.remove("hidden");
+            } else if (job.status === "failed") {
+                clearInterval(timer);
+                startBtn.disabled = false;
+                showError(job.error || "Scan failed.");
+            }
+        }
+
+        startBtn.addEventListener("click", async () => {
+            clearError();
+            reportCard.classList.add("hidden");
+
+            const targetUrl = targetUrlInput.value.trim();
+            if (!targetUrl) {
+                showError("Please enter a target URL.");
+                return;
+            }
+
+            startBtn.disabled = true;
+            progressCard.classList.remove("hidden");
+            setProgress(0, "Starting scan...", "Preparing modules");
+
+            const res = await fetch("/start-scan", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ target_url: targetUrl })
+            });
+            const data = await res.json();
+            if (!data.ok) {
+                startBtn.disabled = false;
+                showError(data.error || "Unable to start scan.");
+                return;
+            }
+
+            currentJobId = data.job_id;
+            timer = setInterval(pollStatus, 1500);
+            pollStatus();
+        });
+    </script>
+</body>
+</html>

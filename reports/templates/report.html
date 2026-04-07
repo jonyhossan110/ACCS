@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>ACSS Client Security Report</title>
+    <style>
+        :root {
+            --bg: #f4f7fb;
+            --card: #ffffff;
+            --text: #122235;
+            --muted: #5b6b7c;
+            --border: #dce5ef;
+            --critical: #b91c1c;
+            --high: #dc2626;
+            --medium: #d97706;
+            --low: #059669;
+            --info: #2563eb;
+        }
+        body { margin: 0; background: var(--bg); color: var(--text); font-family: "Segoe UI", Arial, sans-serif; }
+        .container { max-width: 1080px; margin: 0 auto; padding: 28px 18px 40px; }
+        .header { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 20px; }
+        .title { margin: 0; font-size: 24px; }
+        .meta { margin-top: 10px; color: var(--muted); font-size: 14px; }
+        .summary { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-top: 16px; }
+        .metric { background: #f8fbff; border: 1px solid var(--border); border-radius: 10px; padding: 10px; }
+        .metric .k { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: 0.05em; }
+        .metric .v { font-size: 20px; font-weight: 700; margin-top: 4px; }
+        .section { margin-top: 18px; }
+        .section h2 { margin: 0 0 10px 0; font-size: 18px; }
+        .vuln { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 14px; margin-bottom: 12px; }
+        .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 8px; }
+        .badge { font-size: 12px; padding: 4px 10px; border-radius: 999px; color: #fff; font-weight: 600; }
+        .badge.critical { background: var(--critical); }
+        .badge.high { background: var(--high); }
+        .badge.medium { background: var(--medium); }
+        .badge.low { background: var(--low); }
+        .badge.info { background: var(--info); }
+        .label { font-weight: 600; margin-top: 8px; }
+        .value { color: #1e2f42; line-height: 1.45; white-space: pre-wrap; }
+        .proof { font-family: Consolas, monospace; background: #0b1220; color: #d9e7ff; border-radius: 8px; padding: 10px; font-size: 12px; overflow-x: auto; }
+        .footer { margin-top: 22px; color: var(--muted); font-size: 12px; }
+        @media (max-width: 800px) { .summary { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1 class="title">Client Security Assessment Report</h1>
+            <div class="meta">Target: {{target_url}} | Generated: {{generated_at}}</div>
+            <div class="summary">
+                <div class="metric"><div class="k">Total Vulnerabilities</div><div class="v">{{total_vulns}}</div></div>
+                <div class="metric"><div class="k">Critical</div><div class="v">{{critical_count}}</div></div>
+                <div class="metric"><div class="k">High</div><div class="v">{{high_count}}</div></div>
+                <div class="metric"><div class="k">Modules</div><div class="v">{{module_count}}</div></div>
+            </div>
+        </div>
+        <div class="section">
+            <h2>Verified Findings</h2>
+            {{vulnerability_cards}}
+        </div>
+        <div class="footer">
+            This report contains exploit evidence captured during authorized testing. Re-test after remediation to confirm closure.
+        </div>
+    </div>
+</body>
+</html>
+

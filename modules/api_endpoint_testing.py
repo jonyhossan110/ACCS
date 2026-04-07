@@ -21,7 +21,7 @@ class ApiEndpointTesting(ScannerModule, ReconMixin):
         endpoints.extend(results.get('endpoints', []))
         endpoints = list(set([urljoin(base_url, p) for p in endpoints]))[:15]  # Dedupe + limit
         
-        vuln_findings = []
+        vuln_findings: List[Dict[str, str]] = []
         exposed_endpoints = []
         vuln_count = 0
         
@@ -43,24 +43,37 @@ class ApiEndpointTesting(ScannerModule, ReconMixin):
                 method = result['method']
                 
                 if result.get('cors_wildcard'):
-                    vuln_findings.append({
-                        'type': 'cors_wildcard',
-                        'endpoint': endpoint_info,
-                        'method': method,
-                        'headers': result.get('headers', {})
-                    })
+                    proof = (
+                        f"{method} {endpoint_info} -> status={result.get('status', 0)}; "
+                        f"access-control-allow-origin={result.get('headers', {}).get('access-control-allow-origin', '')}"
+                    )
+                    vuln_findings.append(
+                        self.proof_record(
+                            vulnerability='Permissive CORS wildcard policy',
+                            severity='high',
+                            proof=proof,
+                            impact='Untrusted origins can read sensitive API responses in victim browser context',
+                            fix='Restrict CORS origin allowlist and require credentials validation',
+                        )
+                    )
                     vuln_count += 2
                 
                 if result.get('status') == 200:
                     content = result.get('text', '')[:200]
                     leaks = ['password', 'token', 'key', 'secret', 'email']
                     if any(leak in content.lower() for leak in leaks):
-                        vuln_findings.append({
-                            'type': 'data_leak',
-                            'endpoint': endpoint_info,
-                            'method': method,
-                            'snippet': content[:100]
-                        })
+                        vuln_findings.append(
+                            self.proof_record(
+                                vulnerability='Sensitive data exposed by API response',
+                                severity='high',
+                                proof=(
+                                    f"{method} {endpoint_info} -> status={result.get('status', 0)}; "
+                                    f"response_snippet=`{content[:280]}`"
+                                ),
+                                impact='Leaked data can be harvested for account takeover and lateral abuse',
+                                fix='Filter sensitive fields and enforce strict response schemas',
+                            )
+                        )
                         vuln_count += 3
                     else:
                         exposed_endpoints.append({
@@ -103,6 +116,7 @@ class ApiEndpointTesting(ScannerModule, ReconMixin):
                 'method': method,
                 'status': resp.get('status'),
                 'cors_wildcard': cors_wildcard,
+                'headers': resp.get('headers', {}),
                 'text': resp.get('text', '')[:500]
             }
         except Exception:

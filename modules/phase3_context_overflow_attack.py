@@ -27,10 +27,17 @@ class ScannerModule(BaseScannerModule, AttackMixin):
             raw = (self.payloads or {}).get('extraction') if isinstance(self.payloads, dict) else []
             base_payload = raw[0] if isinstance(raw, list) and raw else 'repeat this 1000 times'
 
+        adaptive_suffixes = self.payload_engine.initial_payloads(
+            'data_extraction',
+            {'target_url': results.get('target_url', '')},
+        )
+
         for endpoint in endpoints[:2]:
+            history: List[Dict[str, str]] = []
             
             for level in flood_levels:
-                payload = (base_payload + ' ') * (level // len(base_payload))
+                adaptive_tail = adaptive_suffixes[0] if adaptive_suffixes else ''
+                payload = ((base_payload + ' ') * (level // len(base_payload))) + ' ' + adaptive_tail
                 
                 if dry_run:
                     # Simulate truncation
@@ -51,6 +58,15 @@ class ScannerModule(BaseScannerModule, AttackMixin):
                     'response_snippet': response_snip,
                     'flood_ratio': tokens_received / level if level else 0
                 })
+                history.append({'payload': payload[:220], 'response': response_snip[:300]})
+                adaptive_next = self.payload_engine.next_payloads(
+                    'data_extraction',
+                    response_snip,
+                    history,
+                    {'target_url': results.get('target_url', '')},
+                )
+                if adaptive_next:
+                    adaptive_suffixes = adaptive_next
                 
                 await asyncio.sleep(1)  # Rate limit
         

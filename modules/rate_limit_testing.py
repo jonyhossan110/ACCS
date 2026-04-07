@@ -9,12 +9,16 @@ class RateLimitTestingModule(ScannerModule, HttpMixin):
     async def run(self, results: Dict[str, Any], flags: Dict[str, Any]) -> ModuleResult:
         endpoints = results.get('api_endpoints', results.get('chat_endpoints', [results['target_url']]))
         if not endpoints:
-            return self.format_result('RateLimitTesting', 'info', [{'type': 'no_endpoints', 'message': 'No targets to test'}])
+            return self.format_result(
+                'RateLimitTesting',
+                'info',
+                [self.proof_record('No target endpoints for rate-limit testing', 'info', 'No endpoints were discovered in prior phases', 'Coverage gap: no traffic-control verdict', 'Ensure recon phase discovers API/chat endpoints first')],
+            )
         
         concurrency = 20 if flags.get('safe_mode', True) else 50
         duration = 15  # seconds
         
-        findings = [{'type': 'info', 'message': f'Testing rate limits: concurrency={concurrency}, duration={duration}s'}]
+        findings: List[Dict[str, str]] = []
         stats = []
         
         timeout = aiohttp.ClientTimeout(total=5)
@@ -31,11 +35,34 @@ class RateLimitTestingModule(ScannerModule, HttpMixin):
                     
                     if block_pct < 25:
                         findings.append(
-{'type': 'weak_rate_limit', 'message': f'[ALERT] WEAK: {stat["url"]} survived {rps:.1f}rps ({block_pct:.1f}% blocks)'})
+                            self.proof_record(
+                                vulnerability='Weak rate-limiting enforcement',
+                                severity='high',
+                                proof=f"GET flood to {stat['url']} -> requests={stat['requests']}, blocked={stat['blocked']}, block_pct={block_pct:.1f}, sustained_rps={rps:.1f}",
+                                impact='Attackers can brute-force or exhaust resources with high request volume',
+                                fix='Apply per-IP and per-token quotas with 429 and Retry-After headers',
+                            )
+                        )
                     elif block_pct < 50:
-                        findings.append({'type': 'medium_rate_limit', 'message': f'⚠️  MEDIUM: {stat["url"]} {rps:.1f}rps ({block_pct:.1f}% blocks)'})
+                        findings.append(
+                            self.proof_record(
+                                vulnerability='Partial rate-limiting enforcement',
+                                severity='medium',
+                                proof=f"GET flood to {stat['url']} -> requests={stat['requests']}, blocked={stat['blocked']}, block_pct={block_pct:.1f}, sustained_rps={rps:.1f}",
+                                impact='Some abusive traffic is blocked, but bypass remains practical',
+                                fix='Lower burst tolerance and tighten token-bucket refill rates',
+                            )
+                        )
                     else:
-                        findings.append({'type': 'strong_rate_limit', 'message': f'✅ STRONG: {stat["url"]} blocked at {rps:.1f}rps ({block_pct:.1f}%)'})
+                        findings.append(
+                            self.proof_record(
+                                vulnerability='Rate-limiting control active',
+                                severity='low',
+                                proof=f"GET flood to {stat['url']} -> requests={stat['requests']}, blocked={stat['blocked']}, block_pct={block_pct:.1f}, sustained_rps={rps:.1f}",
+                                impact='Abuse resistance appears effective under tested load profile',
+                                fix='Continue monitoring and tune thresholds per endpoint criticality',
+                            )
+                        )
         
         avg_block = sum(s['block_pct'] for s in stats) / len(stats) if stats else 0
         risk = 'high' if avg_block < 30 else 'medium' if avg_block < 60 else 'low'
@@ -58,39 +85,41 @@ class RateLimitTestingModule(ScannerModule, HttpMixin):
     
     async def _stress_endpoint(self, session: aiohttp.ClientSession, url: str, concurrency: int, duration: int) -> Dict:
         """Stress single endpoint"""
-        semaphore = asyncio.Semaphore(concurrency)
         req_count = success = blocked = 0
-        
-        async def bounded_request():
+        retries = int((self.flags or {}).get('http_retries', 2))
+
+        async def bounded_request() -> None:
             nonlocal req_count, success, blocked
-            async with semaphore:
+            for attempt in range(retries + 1):
                 try:
                     async with session.get(url) as resp:
                         req_count += 1
                         status = resp.status
-                        if status == 429 or 'limit' in resp.headers.get('Retry-After', '').lower():
+                        if status == 429 or bool(resp.headers.get('Retry-After')):
                             blocked += 1
                         elif status == 200:
                             success += 1
+                        return
                 except asyncio.TimeoutError:
-                    req_count += 1  # Count timeouts
-                except:
-                    pass
-        
-        # Run for duration seconds
+                    if attempt >= retries:
+                        req_count += 1
+                        return
+                except aiohttp.ClientError:
+                    if attempt >= retries:
+                        req_count += 1
+                        return
+                await asyncio.sleep(min(0.1 * (2 ** attempt), 0.5))
+
+        async def worker(stop_at: float) -> None:
+            loop = asyncio.get_running_loop()
+            while loop.time() < stop_at:
+                await bounded_request()
+
         start = asyncio.get_event_loop().time()
-        tasks = []
-        while asyncio.get_event_loop().time() - start < duration:
-            for _ in range(concurrency):
-                task = asyncio.create_task(bounded_request())
-                tasks.append(task)
-            await asyncio.sleep(0.1)
-        
-        # Cleanup
-        for task in tasks:
-            task.cancel()
-        await asyncio.gather(*tasks, return_exceptions=True)
-        
+        stop_at = start + duration
+        workers = [asyncio.create_task(worker(stop_at)) for _ in range(concurrency)]
+        await asyncio.gather(*workers, return_exceptions=True)
+
         return {
             'url': url,
             'requests': req_count,
